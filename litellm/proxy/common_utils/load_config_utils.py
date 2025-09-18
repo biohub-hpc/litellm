@@ -27,7 +27,7 @@ def get_file_contents_from_s3(bucket_name, object_key):
         # Read the file contents and directly parse YAML
         file_contents = response["Body"].read().decode("utf-8")
         verbose_proxy_logger.debug("File contents retrieved from S3")
-        
+
         # Parse YAML directly from string
         config = yaml.safe_load(file_contents)
         return config

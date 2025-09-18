@@ -422,44 +422,70 @@ class OllamaTextCompletionResponseIterator(BaseModelResponseIterator):
         self, str_line: str
     ) -> Union[GenericStreamingChunk, ModelResponseStream]:
         return self.chunk_parser(json.loads(str_line))
-
     def chunk_parser(self, chunk: dict) -> GenericStreamingChunk:
-        try:
-            if "error" in chunk:
-                raise Exception(f"Ollama Error - {chunk}")
-
-            text = ""
-            is_finished = False
-            finish_reason = None
-            if chunk["done"] is True:
-                text = ""
-                is_finished = True
-                finish_reason = "stop"
-                prompt_eval_count: Optional[int] = chunk.get("prompt_eval_count", None)
-                eval_count: Optional[int] = chunk.get("eval_count", None)
-
-                usage: Optional[ChatCompletionUsageBlock] = None
-                if prompt_eval_count is not None and eval_count is not None:
-                    usage = ChatCompletionUsageBlock(
-                        prompt_tokens=prompt_eval_count,
-                        completion_tokens=eval_count,
-                        total_tokens=prompt_eval_count + eval_count,
-                    )
-                return GenericStreamingChunk(
-                    text=text,
-                    is_finished=is_finished,
-                    finish_reason=finish_reason,
-                    usage=usage,
-                )
-            elif chunk["response"]:
-                text = chunk["response"]
-                return GenericStreamingChunk(
-                    text=text,
-                    is_finished=is_finished,
-                    finish_reason="stop",
-                    usage=None,
-                )
-            else:
-                raise Exception(f"Unable to parse ollama chunk - {chunk}")
-        except Exception as e:
-            raise e
+      try:
+          # Handle thinking field by removing it
+          if 'thinking' in chunk:
+              chunk.pop('thinking')
+              # If response is empty after removing thinking, return empty chunk
+              if not chunk.get('response') and not chunk.get('done'):
+                  return GenericStreamingChunk(
+                      text="",
+                      is_finished=False,
+                      finish_reason=None,
+                      usage=None,
+                  )
+          
+          # Skip chunks with empty response (but not done chunks)
+          if chunk.get('response') == '' and not chunk.get('done'):
+              return GenericStreamingChunk(
+                  text="",
+                  is_finished=False,
+                  finish_reason=None,
+                  usage=None,
+              )
+  
+          if "error" in chunk:
+              raise Exception(f"Ollama Error - {chunk}")
+  
+          text = ""
+          is_finished = False
+          finish_reason = None
+          if chunk["done"] is True:
+              text = ""
+              is_finished = True
+              finish_reason = "stop"
+              prompt_eval_count: Optional[int] = chunk.get("prompt_eval_count", None)
+              eval_count: Optional[int] = chunk.get("eval_count", None)
+  
+              usage: Optional[ChatCompletionUsageBlock] = None
+              if prompt_eval_count is not None and eval_count is not None:
+                  usage = ChatCompletionUsageBlock(
+                      prompt_tokens=prompt_eval_count,
+                      completion_tokens=eval_count,
+                      total_tokens=prompt_eval_count + eval_count,
+                  )
+              return GenericStreamingChunk(
+                  text=text,
+                  is_finished=is_finished,
+                  finish_reason=finish_reason,
+                  usage=usage,
+              )
+          elif chunk.get("response"):
+              text = chunk["response"]
+              return GenericStreamingChunk(
+                  text=text,
+                  is_finished=is_finished,
+                  finish_reason="stop",
+                  usage=None,
+              )
+          else:
+              # Return empty chunk for other cases
+              return GenericStreamingChunk(
+                  text="",
+                  is_finished=False,
+                  finish_reason=None,
+                  usage=None,
+              )
+      except Exception as e:
+          raise e
